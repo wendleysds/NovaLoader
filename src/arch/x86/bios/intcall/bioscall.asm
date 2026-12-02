@@ -70,4 +70,4 @@ int_no: db 0x0
 	pop word fs
 	popfd
 
-	ret
+	o32 ret

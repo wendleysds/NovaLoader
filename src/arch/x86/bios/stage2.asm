@@ -20,6 +20,9 @@ _start:
 .enter_unreal:
 	cli
 	push ds
+	push es
+	push fs
+	push gs
 
 	lgdt [gdt_descriptor]
 
@@ -31,21 +34,28 @@ _start:
 .l1:
 	mov bx, 0x10
 	mov ds, bx
+	mov es, bx
+	mov fs, bx
+	mov gs, bx
 
 	and al, 0xFE
 	mov cr0, eax
 	jmp 0x00:.l2
 
 .l2:
+	pop gs
+	pop fs
+	pop es
 	pop ds
 	sti
 
 .clear_bss:
 	cld
-	xor ax, ax
+	xor eax, eax
 	mov di, __bss_start
 	mov cx, __bss_end
 	sub cx, di
+	add cx, 3
 	shr cx, 2
 	rep stosd
 

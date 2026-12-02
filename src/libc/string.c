@@ -26,16 +26,13 @@ void *memcpy(void *dest, const void *src, size_t size){
     unsigned const char *s = (unsigned const char*)src;
 
     if(d < s){
-        while(size--){
-            *d++ = *s++;
+        for(size_t i = 0; i < size; i++){
+            d[i] = s[i];
         }
     }
     else{
-        d += size;
-        s += size;
-
-        while(size--) {
-            *(--d) = *(--s);
+        for(size_t i = size; i > 0; i--){
+            d[i - 1] = s[i - 1];
         }
     }
 
