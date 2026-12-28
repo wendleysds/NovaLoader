@@ -52,6 +52,7 @@ int disks_init(struct list_head *table_head) {
 }
 
 void __no_return exit(void){
+    run_atexit();
     platform.system->exit();
 }
 

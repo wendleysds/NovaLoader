@@ -80,9 +80,14 @@ static int initrd_cmd(int argc, char** argv) {
 }
 
 static int boot_cmd(int argc, char** argv){
-	return has_kernel() ?
-		current_image.loader->ops->boot(current_image.ctx) : 
-		-EINVAL;
+	if(!has_kernel()){
+		return -EINVAL;
+	}
+
+	run_atexit();
+	current_image.loader->ops->boot(current_image.ctx);
+
+	__builtin_unreachable();
 }
 
 REGISTER_COMMAND("load", load_cmd);
