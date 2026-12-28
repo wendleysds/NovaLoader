@@ -38,9 +38,12 @@ struct loader {
     }
 
 int load_file_segment(FILE *file, size_t offset, void *dest, size_t size);
+int read_at(FILE *file, size_t offset, void *buf, size_t size);
 
 int region_reserve(uintptr_t start, size_t size);
 void region_release(uintptr_t start, size_t size);
 bool region_safe(uintptr_t start, size_t size);
+bool ranges_overlap(uintptr_t a, size_t asz, uintptr_t b, size_t bsz);
+uintptr_t region_find_free(uintptr_t start, uintptr_t min, size_t size, size_t align);
 
 #endif
