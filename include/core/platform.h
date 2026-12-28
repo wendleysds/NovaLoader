@@ -27,13 +27,6 @@
  * 1. HARDWARE ABSTRACTION LAYER (HAL) STRUCTURES
  * ========================================================================= */
 
-struct mem_info {
-  uint32_t base;
-  uint32_t size;
-  uint32_t atype;
-  bool reserved;
-};
-
 struct platform_terminal {
   int (*init)(void);
 
@@ -58,8 +51,6 @@ struct platform_time {
 
 struct platform_system {
   int (*init)(void);
-
-  int (*mmap_iter)(struct mem_info *buff, void **iter);
   int (*disks_init)(struct list_head *table_head);
 
   void __no_return (*exit)(void);
@@ -102,7 +93,6 @@ int poll_key(void);
 uint64_t get_ticks(void);
 
 // System wrappers
-int mmap_iter(struct mem_info *buff, void **iter);
 int disks_init(struct list_head *table_head);
 
 #endif

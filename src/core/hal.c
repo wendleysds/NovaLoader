@@ -43,10 +43,6 @@ uint64_t get_ticks(void) {
     return platform.time->get_ticks();
 }
 
-int mmap_iter(struct mem_info *buff, void* *iter) {
-    return platform.system->mmap_iter(buff, iter);
-}
-
 int disks_init(struct list_head *table_head) {
     return platform.system->disks_init(table_head);
 }

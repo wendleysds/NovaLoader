@@ -28,31 +28,6 @@ static void __no_return _exit(void) {
 	__builtin_unreachable();
 }
 
-static int _map_iterate(struct mem_info *mem, void **iter) {
-	struct e820_entry entry;
-	struct biosregs ireg, oreg;
-
-	initregs(&ireg);
-	ireg.ax  = 0xe820;
-	ireg.cx  = sizeof(entry);
-	ireg.edx = 0x534d4150;
-	ireg.ebx = (uint32_t)(uintptr_t)*iter;
-	ireg.di  = (size_t)&entry;
-
-	intcall(0x15, &ireg, &oreg);
-
-	if ((oreg.eflags & 1) || oreg.eax != 0x534d4150)
-		return -1;
-
-	mem->base = entry.base_addr;
-	mem->size = entry.length;
-	mem->reserved = (entry.type != 1);
-	mem->atype = entry.type;
-
-	*iter = (void *)(uintptr_t)oreg.ebx;
-	return !!oreg.ebx;
-}
-
 static struct block_device* bdev_alloc(int drv, int part) {
 	struct block_device* dev = malloc(sizeof(struct block_device));
 	if (!dev) return NULL;
@@ -114,7 +89,6 @@ static int _init_disks(struct list_head *table_head) {
 
 const struct platform_system bios_platform_system = {
 	.init = no_init,
-	.mmap_iter = _map_iterate,
 	.disks_init = _init_disks,
 	.exit = _exit,
 };
