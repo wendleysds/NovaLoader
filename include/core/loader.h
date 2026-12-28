@@ -39,4 +39,8 @@ struct loader {
 
 int load_file_segment(FILE *file, size_t offset, void *dest, size_t size);
 
+int region_reserve(uintptr_t start, size_t size);
+void region_release(uintptr_t start, size_t size);
+bool region_safe(uintptr_t start, size_t size);
+
 #endif

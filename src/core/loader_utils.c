@@ -12,6 +12,53 @@
 #include <core/platform.h>
 #include <string.h>
 
+#define MAX_RESERVED_REGIONS 16
+
+struct mem_region {
+	uintptr_t start;
+	uintptr_t end;
+};
+
+static struct mem_region reserved_regions[MAX_RESERVED_REGIONS];
+static size_t reserved_count = 0;
+
+int region_reserve(uintptr_t start, size_t size){
+	if(size == 0) return OK;
+	if(start > UINTPTR_MAX - size) return -EOVERFLOW;
+	if(reserved_count >= MAX_RESERVED_REGIONS) return -ENOSPC;
+
+	reserved_regions[reserved_count].start = start;
+	reserved_regions[reserved_count].end = start + size;
+	reserved_count++;
+	return OK;
+}
+
+void region_release(uintptr_t start, size_t size){
+	if(size == 0 || start > UINTPTR_MAX - size) return;
+
+	uintptr_t end = start + size;
+	for(size_t i = 0; i < reserved_count; i++){
+		if(reserved_regions[i].start == start && reserved_regions[i].end == end){
+			reserved_regions[i] = reserved_regions[--reserved_count];
+			return;
+		}
+	}
+}
+
+bool region_safe(uintptr_t start, size_t size){
+	if(size == 0) return true;
+	if(start > UINTPTR_MAX - size) return false;
+
+	uintptr_t end = start + size;
+	for(size_t i = 0; i < reserved_count; i++){
+		if(start < reserved_regions[i].end && reserved_regions[i].start < end){
+			return false;
+		}
+	}
+
+	return true;
+}
+
 int load_file_segment(FILE *file, size_t offset, void* dest, size_t size){
 	char buffer[512];
 	int bytes_read = 0;
