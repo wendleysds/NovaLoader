@@ -10,6 +10,7 @@
  */
 
 #include <core/interpreter.h>
+#include <core/loader.h>
 #include <biosregs.h>
 #include <string.h>
 
@@ -22,6 +23,8 @@ struct e820_entry {
 	uint64_t length;
 	uint32_t type;
 } __packed;
+
+typedef void (*e820_iter_cb)(const struct e820_entry *entry);
 
 static void __no_return _exit(void) {
 	asm volatile("int $0x18\n1: hlt\njmp 1b");
@@ -50,6 +53,36 @@ static struct block_device* bdev_alloc(int drv, int part) {
 	}
 
 	return dev;
+}
+
+static int _bios_e820_iterate(e820_iter_cb cb) {
+	struct e820_entry entry;
+	struct biosregs ireg, oreg;
+
+	oreg.ebx = 0;
+	do {
+		initregs(&ireg);
+		ireg.ax  = 0xe820;
+		ireg.cx  = sizeof(entry);
+		ireg.edx = 0x534d4150; /* 'SMAP' */
+		ireg.ebx = oreg.ebx;
+		ireg.di  = (size_t)&entry;
+
+		intcall(0x15, &ireg, &oreg);
+
+		if ((oreg.eflags & 1) || oreg.eax != 0x534d4150)
+			return -1;
+
+		cb(&entry);
+	} while (oreg.ebx != 0);
+
+	return 0;
+}
+
+static void _reserve_memory(const struct e820_entry *entry){
+	if(entry->type != 1 && entry->base_addr < MiB(16)){
+		region_reserve(entry->base_addr, entry->length);
+	}
 }
 
 static int _init_disks(struct list_head *table_head) {
@@ -87,8 +120,14 @@ static int _init_disks(struct list_head *table_head) {
 	return SUCCESS;
 }
 
+static int bios_system_init(){
+	_bios_e820_iterate(_reserve_memory);
+
+	return SUCCESS;
+}
+
 const struct platform_system bios_platform_system = {
-	.init = no_init,
+	.init = bios_system_init,
 	.disks_init = _init_disks,
 	.exit = _exit,
 };
