@@ -84,8 +84,6 @@ static struct fat *fat_mount(struct block_device *dev){
 		return ERR_PTR(-ENOMEM);
 	}
 
-	memset(fat, 0x0, sizeof(struct fat));
-
 	fat->dev = dev;
 	fat->type = fat_type;
 	fat->root.fat = fat;
@@ -113,7 +111,11 @@ static struct fat *fat_mount(struct block_device *dev){
 	return fat;
 }
 
-fs_super_t* fat_probe(struct block_device *dev){
+static fs_super_t* fat_probe(struct block_device *dev){
+	if(!dev->total_lba) {
+		return ERR_PTR(-EINVAL);
+	}
+
 	fs_super_t* super = malloc(sizeof(fs_super_t));
 	if(!super) return ERR_PTR(-ENOMEM);
 
