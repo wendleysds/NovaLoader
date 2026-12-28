@@ -1,11 +1,11 @@
 # NovaLoader
 
-A lightweight, modular, and configurable x86 bootloader for BIOS/MBR, developed in C and NASM Assembly. The project was designed to boot educational or custom kernels and operating systems, featuring support for FAT12, FAT16, and FAT32, multiple kernel loaders, configuration scripts, and an interactive interface.
+A lightweight, modular, and configurable x86 bootloader for BIOS/MBR and PXE, developed in C and NASM Assembly. The project was designed to boot educational or custom kernels and operating systems, featuring support for FAT12, FAT16, FAT32, PXE/TFTP network boot, multiple kernel loaders, configuration scripts, and an interactive interface.
 
 ![C](https://img.shields.io/badge/Language-C-blue.svg)
 ![Assembly](https://img.shields.io/badge/Language-Assembly-green.svg)
 ![Architecture](https://img.shields.io/badge/Arch-x86-orange.svg)
-![Platform](https://img.shields.io/badge/Platform-BIOS%2FMBR-red.svg)
+![Platform](https://img.shields.io/badge/Platform-BIOS%2FMBR%20%7C%20PXE-red.svg)
 
 ---
 
@@ -32,6 +32,16 @@ The architecture is organized into layers, including HAL/Platform, block device 
 - Initializes HAL, VFS, command interpreter, and loaders. 
 - Uses C and Assembly code. 
 - Operates using low-level x86 platform resources.
+
+### PXE / TFTP Network Boot
+
+- Builds as a standalone PXE NBP (`build/bin/novaloader.pxe`, ~21 KiB, well under the 32 KiB limit).
+- Self-relocates from `0x7C00` to `0x8000` (backwards copy) on entry, without requiring Stage 1.
+- Supports both `!PXE` (PXE 2.1+) and legacy `PXENV+` real-mode APIs with signature and checksum validation.
+- Discovers server/client/gateway IPs via `PXENV_GET_CACHED_INFO` (`DHCPACK` / `CACHED_REPLY`).
+- Exposes the TFTP server through the VFS as the `(pxe)` virtual device (`fopen`, `fread`, `fseek`, `fclose`).
+- Reserves firmware/PXE memory regions (`region_reserve` / `region_safe`) so loaders avoid overwriting resident code/stack.
+- Unloads the PXE stack via `atexit` (`PXENV_UNLOAD_STACK`) before exiting or booting a kernel.
 
 ### FAT Support
 
@@ -85,15 +95,17 @@ Supported loaders include:
 
 #### Linux
 
-- Linux boot protocol.
+- Linux boot protocol (version `0x0202+`, default minimum `0x0206`).
 - `bzImage` format.
+- Dynamic `setup`/`cmdline` placement in low memory using `region_find_free()` / `region_safe()`.
 - Command-line arguments (`cmdline`).
-- `initrd` loading.
+- `initrd` loading with fallback to the end of the kernel when needed.
 
 #### WeyOS
 
 - Support for the custom WeyOS boot protocol.
-- `initrd` loading.
+- Dynamic `setup` placement in low memory using `region_find_free()` / `region_safe()`.
+- `initrd` loading (conventional memory with fallback to the end of the kernel).
 
 ### Interpreter and scripts
 
@@ -150,6 +162,7 @@ NovaLoader features two-level configuration.
 The `config.h` file allows enabling or disabling bootloader features, including:
 
 - FAT support.
+- PXE/TFTP support (`PXE_SUPPORT`).
 - Specific loaders.
 - Shell commands.
 - `ls`
@@ -224,14 +237,16 @@ novaloader/
 │
 ├── src/
 │   ├── arch/x86/
-│   │   ├── bios/          # Stage 1, Stage 2, BIOS, A20, and drivers
+│   │   ├── bios/          # Stage 1, Stage 2, BIOS, A20, PXE wrappers, and drivers
+│   │   │   └── pxe/       # !PXE / PXENV+ real-mode call wrappers
+│   │   ├── fs/pxe/        # PXE/TFTP VFS driver
 │   │   └── loaders/       # Linux bzImage and WeyOS loaders
 │   │
 │   ├── commands/          # Interpreter commands
-│   ├── core/              # VFS, HAL, disks, and bootloader core
+│   ├── core/              # VFS, HAL, disks, region tracking, and bootloader core
 │   ├── fs/fat/            # FAT12/16/32 drivers
 │   ├── interpreter/       # Command and script interpreter
-│   └── libc/              # printf, malloc, string, lists, etc.
+│   └── libc/              # printf, malloc, string, lists, atexit, etc.
 │
 └── tools/                 # Helper utilities
 ```
@@ -256,18 +271,24 @@ To build and test NovaLoader, the following are required:
 
 ## Building
 
-Build the project with:
+Build both MBR and PXE targets with:
 
 ```bash
 make
 ```
 
-The build process includes:
+Or build each target individually:
 
-1. Compiling `stage1.bin` in Assembly. 2. Compilation of Stage 2 C/Assembly components.
-3. Generation of `stage2.elf` and conversion to `stage2.bin`.
+```bash
+make mbr   # build/bin/stage1.bin + build/bin/stage2.bin
+make pxe   # build/bin/novaloader.pxe
+```
 
-Build artifacts can be found in the `build/` directory, as per the project configuration.
+Build artifacts are generated in `build/bin/` (with separate object directories `build/obj/` and `build/obj-pxe/`):
+
+- `stage1.bin` — MBR Stage 1 (512 bytes)
+- `stage2.bin` — MBR Stage 2
+- `novaloader.pxe` — PXE Network Bootstrap Program (NBP)
 
 To clean up build files:
 
@@ -400,6 +421,17 @@ python3 tools/fat.py put disk.img ramfs /boot/initramfs
 qemu-system-i386 -drive format=raw,file=disk.img
 ```
 
+### Booting via PXE with QEMU
+
+Place `novaloader.pxe`, `boot/boot.cfg`, and your kernel/initrd in a directory (e.g. `tftpboot/`) and boot with QEMU's built-in TFTP server:
+
+```bash
+make pxe
+qemu-system-i386 -net nic,model=e1000 -net user,tftp=./tftpboot,bootfile=novaloader.pxe -boot n
+```
+
+NovaLoader will self-relocate from `0x7C00` to `0x8000`, initialize the `!PXE` / `PXENV+` stack, mount `(pxe)` as the default `root`, and execute `/boot/boot.cfg` over TFTP.
+
 ---
 
 ## Example Boot Flow
@@ -407,32 +439,31 @@ qemu-system-i386 -drive format=raw,file=disk.img
 A typical NovaLoader flow can be represented as follows:
 
 ```text
-BIOS
-│
-▼
-Stage 1
-│
-│ Locates and loads
-▼
-Stage 2
-│
-├── Initializes HAL/Platform
-├── Detects disks and partitions
-├── Initializes VFS
-├── Registers file systems
-├── Initializes interpreter
-│
-▼
-/boot/boot.cfg
-	│
-	├── set
-	├── entry
-	├── load
-	├── initrd
-	└── boot
-	│
-	▼
-	Kernel
+BIOS (MBR)                    PXE Firmware (NBP)
+│                             │
+▼                             │ Loads novaloader.pxe at 0x7C00
+Stage 1                       │
+│                             │ Saves !PXE / PXENV+ pointers
+│ Locates and loads           │ Self-relocates 0x7C00 → 0x8000
+▼                             ▼
+└────────────► Stage 2 ◄──────┘
+               │
+               ├── Initializes HAL/Platform
+               ├── Detects disks/partitions (and/or PXE virtual device)
+               ├── Initializes VFS & reserves firmware/PXE memory regions
+               ├── Registers file systems (FAT / PXE)
+               ├── Initializes interpreter
+               │
+               ▼
+          /boot/boot.cfg
+               │
+               ├── set / entry / load / initrd / boot
+               │
+               ▼
+        atexit hooks (e.g. PXENV_UNLOAD_STACK)
+               │
+               ▼
+            Kernel
 ```
 
 ---
