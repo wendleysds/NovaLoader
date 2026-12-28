@@ -43,6 +43,8 @@ SECTIONS
 		__loaders_end = .;
 	}
 
+	__binary_size = . - 0x8000;
+
 	__end_reserved = .;
 
 	.bss : ALIGN(4) {

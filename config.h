@@ -32,6 +32,12 @@
 
 #define FAT_SUPPORT __y
 
+// --- Network --- //
+
+#ifndef PXE_SUPPORT
+#define PXE_SUPPORT __n
+#endif
+
 // --- Loaders --- //
 
 #define LOADER_LINUX __y

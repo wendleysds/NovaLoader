@@ -16,6 +16,8 @@
 
 #include "../internal.h"
 
+#define PXE_DRVNUM 0xFF
+
 extern const uint16_t boot_drvnum;
 
 struct e820_entry {
@@ -35,14 +37,27 @@ static struct block_device* bdev_alloc(int drv, int part) {
 	struct block_device* dev = malloc(sizeof(struct block_device));
 	if (!dev) return NULL;
 
-	memset(dev, 0, sizeof(*dev));
 	INIT_LIST_HEAD(&dev->partitions);
 	INIT_LIST_HEAD(&dev->list);
 
 	char *p = dev->name;
+
+#if PXE_SUPPORT == __y
+	if(drv != PXE_DRVNUM){
+		*p++ = (drv & 0x80) ? 'h' : 'f';
+		*p++ = 'd';
+		*p++ = 'a' + (drv & 0x7F);
+	}
+	else{
+		*p++ = 'p';
+		*p++ = 'x';
+		*p++ = 'e';
+	}
+#else
 	*p++ = (drv & 0x80) ? 'h' : 'f';
 	*p++ = 'd';
 	*p++ = 'a' + (drv & 0x7F);
+#endif
 
 	if (part) {
 		dec(part, p);
@@ -116,6 +131,15 @@ static int _init_disks(struct list_head *table_head) {
 			}
 		}
 	}
+
+#if PXE_SUPPORT == __y
+	if(boot_drvnum == PXE_DRVNUM){
+		struct block_device* dev =  bdev_alloc(PXE_DRVNUM, 0);
+		if (!dev) return -ENOMEM;
+		
+		list_add_tail(&dev->list, table_head);
+	}
+#endif
 
 	return SUCCESS;
 }
