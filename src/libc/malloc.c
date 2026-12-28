@@ -108,6 +108,8 @@ found:
         void *obj = slab->free_list;
         slab->free_list = *(void**)obj;
         slab->free_count--;
+
+        memset(obj, 0, cache->object_size);
         return obj;
     }
 }
