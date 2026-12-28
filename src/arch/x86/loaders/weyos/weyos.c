@@ -97,7 +97,7 @@ static int __optimize("O0") weyos_load_initrd(void *ctx, FILE *file, char *args[
 	return SUCCESS;
 }
 
-static int weyos_boot(void *ctx){
+static void weyos_boot(void *ctx){
 	weyos_16_boot(SETUP_LOAD_ADDR >> 4, (uint16_t)(uint32_t)ctx);
 	__builtin_unreachable();
 }

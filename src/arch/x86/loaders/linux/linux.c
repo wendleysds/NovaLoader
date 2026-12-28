@@ -110,7 +110,7 @@ static __optimize("O0") int linux_load_initrd(void *ctx, FILE *file, char *args[
 	return 0;
 }
 
-static int linux_boot(void *ctx){
+static void linux_boot(void *ctx){
 	linux_16_boot(SETUP_LOAD_ADDR >> 4, 0x0200);
 	__builtin_unreachable();
 }

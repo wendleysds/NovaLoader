@@ -22,7 +22,7 @@ struct loader_ops {
     int (*load)(FILE *file, void **out_ctx, char *args[]);
     int (*load_initrd)(void *ctx, FILE *initrd_file, char *args[]);
     void (*unload)(void *ctx);
-    int (*boot)(void *ctx); // noreturn if success
+    void (*boot)(void *ctx); // noreturn
 };
 
 struct loader {
