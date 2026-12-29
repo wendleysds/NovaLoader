@@ -78,6 +78,30 @@ static inline uint16_t gs(void){
 	return seg;
 }
 
+static void set_fs(uint16_t fs){
+	asm volatile("movw %%fs, %0" : "=r" (fs));
+}
+
+static void set_gs(uint16_t gs){
+	asm volatile("movw %%gs, %0" : "=r" (gs));
+}
+
+static uint32_t rdfs32(uint32_t address){
+	uint32_t value;
+	asm volatile("movl %%fs:(%1), %0" : "=r" (value) : "r" (address));
+	return value;
+}
+
+static void wrfs32(uint32_t value, uint32_t address){
+	asm volatile("movl %0, %%fs:(%1)" : : "r" (value), "r" (address));
+}
+
+static uint32_t rdgs32(uint32_t address){
+	uint32_t value;
+	asm volatile("movl %%gs:(%1), %0" : "=r" (value) : "r" (address));
+	return value;
+}
+
 void __regparm(3) intcall(uint8_t int_no, const struct biosregs *ireg, struct biosregs *oreg);
 void initregs(struct biosregs *reg);
 
