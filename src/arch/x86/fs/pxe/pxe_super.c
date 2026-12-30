@@ -60,12 +60,12 @@ static void pxe_release_regions(void) {
 	}
 }
 
-static uint16_t pxe_api_call(const struct pxe_super_private *priv, uint16_t opcode, void *param) {
-    uint16_t r = priv->use_pxenv
-        ? pxenv_call(priv->entry_fp, opcode, param)
-        : pxecall(priv->entry_fp, opcode, param);
+static int pxe_api_call(const struct pxe_super_private *priv, uint16_t opcode, void *param) {
+	uint16_t r = priv->use_pxenv
+		? pxenv_call(priv->entry_fp, opcode, param)
+		: pxecall(priv->entry_fp, opcode, param);
 
-    return (r || *(uint16_t *)param) ? -EIO : OK;
+	return (r || *(uint16_t *)param) ? -EIO : OK;
 }
 
 static uint32_t segoff_to_u32(pxe_segoff_t fp) {
@@ -111,29 +111,52 @@ static bool pxenv_valid(const struct pxenv_plus *ptr) {
 	return pxe_checksum_ok(ptr, ptr->length);
 }
 
-static int pxe_get_cached_info(struct pxe_super_private *priv) {
+static const struct pxe_bootph *pxe_fetch_cached_pkt(const struct pxe_super_private *priv, uint16_t packet_type) {
 	struct pxenv_get_cached_info req;
 	memset(&req, 0, sizeof(req));
-	req.packet_type = PXENV_PACKET_TYPE_DHCP_ACK;
+	req.packet_type = packet_type;
 
-	uint16_t ret = pxe_api_call(priv, PXENV_GET_CACHED_INFO, &req);
-	if (ret != PXENV_EXIT_SUCCESS || req.status != PXENV_STATUS_SUCCESS) {
-		memset(&req, 0, sizeof(req));
-		req.packet_type = PXENV_PACKET_TYPE_CACHED_REPLY;
-		ret = pxe_api_call(priv, PXENV_GET_CACHED_INFO, &req);
-		if (ret != PXENV_EXIT_SUCCESS || req.status != PXENV_STATUS_SUCCESS) {
-			return -EIO;
+	if (pxe_api_call(priv, PXENV_GET_CACHED_INFO, &req) != OK || req.status != PXENV_STATUS_SUCCESS) {
+		return NULL;
+	}
+
+	const struct pxe_bootph *pkt = (const struct pxe_bootph *)FAR_PTR(req.buffer.seg, req.buffer.off);
+	if (!pkt || req.buffer_size < sizeof(struct pxe_bootph)) {
+		return NULL;
+	}
+
+	return pkt;
+}
+
+static int pxe_get_cached_info(struct pxe_super_private *priv) {
+	bool got_any = false;
+
+	const struct pxe_bootph *pkt = pxe_fetch_cached_pkt(priv, PXENV_PACKET_TYPE_DHCP_ACK);
+	if (pkt) {
+		got_any = true;
+		priv->client_ip = pkt->yip;
+		priv->server_ip = pkt->sip;
+		priv->gateway_ip = pkt->gip;
+	}
+
+	/* In ProxyDHCP setups, CACHED_REPLY carries the boot/TFTP server IP.
+	 * Copy fields immediately since some PXE ROMs reuse the same buffer. */
+	pkt = pxe_fetch_cached_pkt(priv, PXENV_PACKET_TYPE_CACHED_REPLY);
+	if (pkt) {
+		got_any = true;
+		if (!priv->client_ip && pkt->yip) {
+			priv->client_ip = pkt->yip;
+		}
+		if (pkt->sip) {
+			priv->server_ip = pkt->sip;
+			priv->gateway_ip = pkt->gip;
 		}
 	}
 
-	struct pxe_bootph *pkt = (struct pxe_bootph *)FAR_PTR(req.buffer.seg, req.buffer.off);
-	if (!pkt || req.buffer_size < sizeof(struct pxe_bootph)) {
+	if (!got_any) {
 		return -EIO;
 	}
 
-	priv->client_ip = pkt->yip;
-	priv->server_ip = pkt->sip;
-	priv->gateway_ip = pkt->gip;
 	priv->port = PXE_TFTP_DEFAULT_PORT;
 
 	if (!priv->server_ip) {
