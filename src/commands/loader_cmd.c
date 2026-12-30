@@ -41,7 +41,7 @@ static int load_cmd(int argc, char** argv) {
 
 			res = l->ops->load(file, &current_image.ctx, argv + 2);
 			if(res != 0){
-				printf("Failed\n");
+				printf("Failed load %s kernel: %d\n", l->name, res);
 				goto out;
 			}
 
