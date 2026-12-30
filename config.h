@@ -30,7 +30,7 @@
 
 // --- File Systems --- //
 
-#define FAT_SUPPORT __y
+#define FAT_SUPPORT __n
 
 // --- Network --- //
 
@@ -40,7 +40,7 @@
 
 // --- Loaders --- //
 
-#define LOADER_LINUX __y
+#define LOADER_LINUX __n
 #define LOADER_WEYOS __y
 
 // --- Scripts --- //
@@ -51,12 +51,13 @@
 #define DEFAULT_CONFIG_SCRIPT_PARTITION 1 // on boot device
 
 #define SCRIPT_MAX_SIZE KiB(1)
+#define SCRIPT_EXEC_MAX_DEPTH 4
 
 // --- Commands --- //
 
 #define SET_CMD __y
 #define HEXDUMP_CMD __y
-#define LS_CMD __y
+#define LS_CMD __n
 #define ECHO_CMD __y
-#define MENU_CMD __y
-#define EXIT_CMD __y
+#define MENU_CMD __n
+#define EXIT_CMD __n

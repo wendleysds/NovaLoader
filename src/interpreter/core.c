@@ -141,8 +141,6 @@ REGISTER_COMMAND("set", set);
 
 #if SCRIPT_SUPPORT == __y
 
-static char script_buffer[SCRIPT_MAX_SIZE];
-
 static char *trim(char *str) {
 	while (IS_BLANK(*str)) str++;
 	if (!*str) return str;
@@ -171,7 +169,7 @@ static char *get_next_line(char **cursor) {
 	return start;
 }
 
-static int parse_script() {
+static int parse_script(char *script_buffer) {
 	char *cursor = script_buffer;
 	char *line;
 	
@@ -259,6 +257,9 @@ static int parse_script() {
 	}
 #endif
 
+static uint8_t exec_depth = 0;
+_Static_assert(SCRIPT_EXEC_MAX_DEPTH < UINT8_MAX, "SCRIPT_EXEC_MAX_DEPTH must be less than UINT8_MAX");
+
 static int exec_cmd(int argc, char** argv){
 	if(argc < 2) return -EINVAL;
 
@@ -272,16 +273,21 @@ static int exec_cmd(int argc, char** argv){
 		return -E2BIG;
 	}
 
-	res = load_file_segment(file, 0, script_buffer, SCRIPT_MAX_SIZE);
-	if(res < 0){
-		fclose(file);
-		return res;
-	}
+	const size_t script_size = file->size;
 
-	script_buffer[file->size] = '\0';
+	char script_buffer[script_size + 1];
 
-	res = parse_script();
+	res = load_file_segment(file, 0, script_buffer, script_size);
 	fclose(file);
+	if(res < 0) return res;
+
+	script_buffer[script_size] = '\0';
+
+	if(++exec_depth >= SCRIPT_EXEC_MAX_DEPTH) return -E2BIG;
+
+	res = parse_script(script_buffer);
+	exec_depth--;
+
 	return res;
 }
 
